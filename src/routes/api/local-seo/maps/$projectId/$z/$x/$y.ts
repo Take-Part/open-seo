@@ -29,6 +29,7 @@ export const Route = createFileRoute("/api/local-seo/maps/$projectId/$z/$x/$y")(
             const tile = parsed.data;
             const context = await resolveUserContextFromHeaders(
               request.headers,
+              { skipAccessRateLimit: true },
             );
             const project = await ProjectService.getAccessibleProject(
               context,

@@ -12,6 +12,7 @@ import type { EnsuredUserContext } from "./types";
 // which can't use function middleware.
 export async function resolveUserContextFromHeaders(
   headers: Headers,
+  options?: { skipAccessRateLimit?: boolean },
 ): Promise<EnsuredUserContext> {
   const authMode = getAuthMode(env.AUTH_MODE);
   if (authMode === "local_noauth") {
@@ -23,5 +24,5 @@ export async function resolveUserContextFromHeaders(
   if (authMode === "everyapp") {
     return resolveEveryAppContext(headers);
   }
-  return resolveCloudflareAccessContext(headers);
+  return resolveCloudflareAccessContext(headers, options);
 }

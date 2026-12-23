@@ -1,17 +1,17 @@
 {
-  "name": "openseo",
+  "name": "takepart",
   "owner": {
-    "name": "Every App, Inc",
-    "email": "support@openseo.so"
+    "name": "Take Part",
+    "email": "support@takepart.co"
   },
   "metadata": {
-    "description": "OpenSEO's official plugin marketplace for Grok Bot and Cursor."
+    "description": "Take Part's OpenSEO plugin, connected to our self-hosted OpenSEO."
   },
   "plugins": [
     {
       "name": "openseo",
       "source": "plugins/openseo",
-      "description": "SEO made simple. Research keywords and competitors, audit sites, track rankings, and use Search Console data from your agent."
+      "description": "Keyword research, competitor research, backlinks, site audits, rank tracking and AI visibility, using Take Part's self-hosted OpenSEO (sign in with your @takepart.co Google account)."
     }
   ]
 }

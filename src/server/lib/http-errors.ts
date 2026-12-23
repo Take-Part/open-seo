@@ -13,6 +13,8 @@ function statusForAppError(code: string): number {
       return 400;
     case "PAYMENT_REQUIRED":
       return 402;
+    case "RATE_LIMITED":
+      return 429;
     default:
       return 500;
   }
@@ -26,8 +28,10 @@ export function responseForAppError(
   fallbackMessage: string,
 ): Response {
   if (error instanceof AppError) {
+    const status = statusForAppError(error.code);
     return new Response(error.message, {
-      status: statusForAppError(error.code),
+      status,
+      headers: status === 429 ? { "Retry-After": "60" } : undefined,
     });
   }
   return new Response(fallbackMessage, { status: 500 });

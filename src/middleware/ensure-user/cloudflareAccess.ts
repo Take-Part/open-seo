@@ -41,8 +41,18 @@ function getValidatedTeamDomain(teamDomain: string) {
   return result.origin;
 }
 
+function readTokenIssuer(token: string): string | undefined {
+  try {
+    const iss = decodeJwt(token).iss;
+    return typeof iss === "string" ? iss : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function resolveCloudflareAccessContext(
   headers: Headers,
+  options?: { skipAccessRateLimit?: boolean },
 ): Promise<EnsuredUserContext> {
   const teamDomain = env.TEAM_DOMAIN
     ? getValidatedTeamDomain(env.TEAM_DOMAIN)
@@ -89,7 +99,7 @@ export async function resolveCloudflareAccessContext(
     // error too, since it is the only place the underlying cause survives.
     console.error("Cloudflare Access token verification failed:", error, {
       expectedIssuer: teamDomain,
-      tokenIssuer: decodeJwt(token).iss,
+      tokenIssuer: readTokenIssuer(token),
     });
 
     throw classifyAccessVerificationError(error);
@@ -105,7 +115,7 @@ export async function resolveCloudflareAccessContext(
   // Access admits a whole team with no billing limits, so this per-user cap
   // keeps a runaway agent or script from flooding the shared DataForSEO key.
   // The binding only exists in the alchemy deploy; elsewhere nothing limits.
-  if (env.ACCESS_RATE_LIMIT) {
+  if (!options?.skipAccessRateLimit && env.ACCESS_RATE_LIMIT) {
     const { success } = await env.ACCESS_RATE_LIMIT.limit({ key: userId });
     if (!success) {
       throw new AppError(

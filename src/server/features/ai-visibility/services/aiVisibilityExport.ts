@@ -2,6 +2,8 @@ import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { resolveUserContextFromHeaders } from "@/middleware/ensure-user/resolve";
 import { ProjectRepository } from "@/server/features/projects/repositories/ProjectRepository";
+import { asAppError } from "@/server/lib/errors";
+import { responseForAppError } from "@/server/lib/http-errors";
 import { aiBrandLabel } from "@/shared/ai-visibility";
 import type { AiExportInput } from "@/types/schemas/ai-visibility";
 import { loadAiFullAnswers } from "./aiVisibilityResults";
@@ -104,7 +106,10 @@ export async function handleAiVisibilityDownload(
   let auth;
   try {
     auth = await resolveUserContextFromHeaders(request.headers);
-  } catch {
+  } catch (error) {
+    if (asAppError(error)?.code === "RATE_LIMITED") {
+      return responseForAppError(error, "Rate limit exceeded.");
+    }
     return new Response("Unauthorized", { status: 401 });
   }
   const project = await ProjectRepository.getProjectForOrganization(

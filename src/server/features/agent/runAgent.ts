@@ -79,6 +79,9 @@ async function turnModel() {
   return { model, exhausted: () => calls >= MAX_TOOL_CALLS };
 }
 
+const reauthorizeHeaders = (headers: Headers) =>
+  resolveUserContextFromHeaders(headers, { skipAccessRateLimit: true });
+
 export async function runAgent({
   user,
   request,
@@ -116,7 +119,7 @@ export async function runAgent({
     signal.throwIfAborted();
     await requireAgent(user);
     const { userId, userEmail, role, organizationId } =
-      await resolveUserContextFromHeaders(request.headers);
+      await reauthorizeHeaders(request.headers);
     if (
       userId !== user.userId ||
       organizationId !== user.organizationId ||

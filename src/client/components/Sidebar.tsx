@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ComponentType } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { Wordmark } from "@/client/components/Wordmark";
 import { useAgentAccess } from "@/client/features/agent/useAgentAccess";
 import { NotificationBell } from "@/client/features/notifications/NotificationBell";
 import {
@@ -149,14 +148,14 @@ export function Sidebar({
           <Link
             to="/"
             onClick={() => setOpenMobile(false)}
-            className="o-brand o-brand-sm min-h-(--o-h-sm) gap-2 px-2"
+            className="flex min-h-(--o-h-sm) items-center gap-2 px-2 text-base font-semibold text-sidebar-foreground"
           >
             <img
               src="/transparent-logo.png"
               alt="Take Part"
-              className="size-6 rounded-md"
+              className="size-6 shrink-0 rounded-md"
             />
-            <Wordmark />
+            OpenSEO
           </Link>
           {isMobile ? (
             <SheetClose
@@ -219,10 +218,6 @@ export function Sidebar({
 // holds help and OpenSEO settings.
 const everyApp = isEveryAppClientAuthMode();
 
-// Cloudflare Access owns sign-in in this mode, so signing out means ending
-// the Access session at its logout endpoint.
-const cloudflareAccess = getClientAuthMode() === "cloudflare_access";
-
 /**
  * The way back up, first in the sidebar as in every Every App app. The row
  * keeps its height while the gateway's URL loads so the header doesn't jump.
@@ -247,6 +242,10 @@ function EveryAppLink() {
 }
 
 function AccountFooter({ ready }: { ready: boolean }) {
+  // Cloudflare Access owns sign-in in this mode, so signing out means ending
+  // the Access session at its logout endpoint. Read at render time so runtime
+  // AUTH_MODE injection (globalThis.__OPENSEO_AUTH_MODE__) is always respected.
+  const cloudflareAccess = getClientAuthMode() === "cloudflare_access";
   const { data: session } = useSession();
   const { setOpenMobile } = useSidebar();
   const everyAppAccountQuery = useQuery({

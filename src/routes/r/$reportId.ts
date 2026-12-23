@@ -35,7 +35,18 @@ async function handleReportRequest(
     // its own sign-in page. A config or session-store failure must not
     // masquerade as "you are logged out", and the delegated self-hosted modes
     // have no sign-in page to complete.
-    if (asAppError(error)?.code !== "UNAUTHENTICATED") throw error;
+    const appError = asAppError(error);
+    if (appError?.code === "RATE_LIMITED") {
+      return new Response(appError.message, {
+        status: 429,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Retry-After": "60",
+          "Cache-Control": "private, no-store",
+        },
+      });
+    }
+    if (appError?.code !== "UNAUTHENTICATED") throw error;
     if (!usesBetterAuth(env.AUTH_MODE)) {
       return textResponse("Sign in to read this report.", 401);
     }

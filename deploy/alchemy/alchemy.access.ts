@@ -58,10 +58,18 @@ export const requireAllowedEmails = (remedy: string) =>
  * One allow rule per ACCESS_ALLOWED_EMAILS entry: `@example.com` admits the
  * whole email domain, anything else is an exact address.
  */
-const accessRule = (entry: string) =>
-  entry.startsWith("@")
-    ? { emailDomain: { domain: entry.slice(1).toLowerCase() } }
-    : { email: { email: entry } };
+const accessRule = (entry: string) => {
+  if (!entry.startsWith("@")) {
+    return { email: { email: entry } };
+  }
+  const domain = entry.slice(1).toLowerCase();
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) {
+    throw new Error(
+      `Invalid ACCESS_ALLOWED_EMAILS domain entry "${entry}". Use "@example.com".`,
+    );
+  }
+  return { emailDomain: { domain } };
+};
 
 /** The gate itself: an email allow-policy on a self-hosted Access application. */
 export const emailAccessGate = (options: {

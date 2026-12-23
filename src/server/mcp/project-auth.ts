@@ -13,15 +13,10 @@ async function requireProjectAccess(
   const { baseUrl, ...auth } = toolContext.auth;
 
   // Authorize the caller-supplied projectId against the credential's bound
-  // organization. Assert on the result instead of relying on the lookup
-  // throwing, so this stays a hard gate even if the service's error behavior
-  // ever changes.
-  const project = await ProjectService.getProjectForOrganization(
-    auth.organizationId,
-    projectId,
-  );
+  // organization and, for a member, the projects picked for them.
+  const project = await ProjectService.getAccessibleProject(auth, projectId);
   if (!project) {
-    throw new AppError("FORBIDDEN");
+    throw new AppError("NOT_FOUND");
   }
 
   return {
@@ -36,14 +31,20 @@ async function requireProjectAccess(
 
 type McpProjectAuthContext = Awaited<ReturnType<typeof requireProjectAccess>>;
 
+// Only this wrapper can supply the marker the registry requires on project tools.
+const projectAccess = Symbol("withMcpProjectAuth");
+export type ProjectAuthorized = { [projectAccess]: true };
+
 export function withMcpProjectAuth<TArgs extends ProjectScopedArgs, TResult>(
   handler: (
     args: TArgs,
     context: McpProjectAuthContext,
   ) => Promise<TResult> | TResult,
 ) {
-  return async (args: TArgs, toolContext: ToolContext) => {
+  const wrapped = async (args: TArgs, toolContext: ToolContext) => {
     const context = await requireProjectAccess(toolContext, args.projectId);
     return handler(args, context);
   };
+  wrapped[projectAccess] = true as const;
+  return wrapped;
 }

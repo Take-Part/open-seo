@@ -1,10 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
+import { getOpenRouterProvider } from "@/server/lib/openrouter";
+import { isHostedServerAuthMode } from "@/server/lib/runtime-env";
 import { getPublicOrigin } from "@/server/mcp/public-origin";
+import { captureMetaSetupStep, MetaSetupEvent } from "@/server/referrals/meta";
 import { AiVisibilityService } from "@/server/features/ai-visibility/services/AiVisibilityService";
 import { requireProjectContext } from "@/serverFunctions/middleware";
 import { generateAiPromptsSchema } from "@/types/schemas/aiPromptSuggestions";
-import { researchAiPromptsSchema } from "@/types/schemas/aiPromptResearch";
+import {
+  researchAiPromptsSchema,
+  updateAiResearchKeywordsSchema,
+} from "@/types/schemas/aiPromptResearch";
 import {
   aiProjectSchema,
   saveAiTrackerSchema,
@@ -17,6 +23,8 @@ import {
   aiAnswerSchema,
   aiExportSchema,
   aiTrendSchema,
+  aiTrendBreakdownSchema,
+  startAiResearchSetupSchema,
 } from "@/types/schemas/ai-visibility";
 
 export const generateAiVisibilityPrompts = createServerFn({ method: "POST" })
@@ -42,26 +50,56 @@ export const researchAiVisibilityPrompts = createServerFn({ method: "POST" })
 export const getAiResearchSetup = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(aiProjectSchema)
-  .handler(({ context }) =>
-    AiVisibilityService.getResearchSetup({ projectId: context.projectId }),
-  );
+  .handler(async ({ context }) => {
+    const setup = await AiVisibilityService.getResearchSetup({
+      projectId: context.projectId,
+    });
+    // Only starting research needs a key. Saved results and in-progress
+    // work remain accessible if the deployment changes its configuration.
+    if (
+      (setup.status === "none" || setup.status === "failed") &&
+      !(await isHostedServerAuthMode()) &&
+      !(await getOpenRouterProvider())
+    ) {
+      return { ...setup, status: "needs_openrouter_key" as const };
+    }
+    return setup;
+  });
 
 export const startAiResearchSetup = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .validator(aiProjectSchema)
-  .handler(({ context }) =>
-    AiVisibilityService.startResearchSetup(
-      { projectId: context.projectId },
+  .validator(startAiResearchSetupSchema)
+  .handler(async ({ data, context }) => {
+    const setup = await AiVisibilityService.startResearchSetup(
+      { projectId: context.projectId, website: data.website },
       context,
       { runSeededTracking: true },
-    ),
-  );
+    );
+    if (data.website && !context.project.domain) {
+      await captureMetaSetupStep(
+        MetaSetupEvent.WebsiteAdded,
+        context.organizationId,
+        getRequest(),
+      );
+    }
+    return setup;
+  });
 
 export const listAiResearchKeywords = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(aiProjectSchema)
   .handler(({ context }) =>
     AiVisibilityService.listResearchKeywords({ projectId: context.projectId }),
+  );
+
+export const updateAiResearchKeywords = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(updateAiResearchKeywordsSchema)
+  .handler(({ data, context }) =>
+    AiVisibilityService.updateResearchKeywords({
+      ...data,
+      projectId: context.projectId,
+    }),
   );
 
 export const getAiVisibilityTracker = createServerFn({ method: "POST" })
@@ -134,6 +172,16 @@ export const getAiVisibilityTrend = createServerFn({ method: "POST" })
   .validator(aiTrendSchema)
   .handler(({ data, context }) =>
     AiVisibilityService.getTrend({ ...data, projectId: context.projectId }),
+  );
+
+export const getAiVisibilityTrendBreakdown = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(aiTrendBreakdownSchema)
+  .handler(({ data, context }) =>
+    AiVisibilityService.getTrendBreakdown({
+      ...data,
+      projectId: context.projectId,
+    }),
   );
 
 export const getAiVisibilityAnswer = createServerFn({ method: "POST" })

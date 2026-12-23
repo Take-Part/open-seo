@@ -25,7 +25,6 @@ vi.mock("cloudflare:workers", () => ({ env: {} }));
 vi.mock("@/server/auth/repositories/AuthRepository", () => ({
   AuthRepository: authRepositoryMocks,
 }));
-
 vi.mock("@/middleware/ensure-user/cloudflareAccess", () => ({
   resolveCloudflareAccessContext:
     selfHostedAuthMocks.resolveCloudflareAccessContext,
@@ -329,6 +328,35 @@ describe("handleAuthenticatedOpenSeoMcpRequest", () => {
     );
     expect(selfHostedAuthMocks.createOpenSeoMcpServer).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { guestClaimToken: "retired" },
+    { userEmail: "former@GUEST.openseo.invalid" },
+  ])(
+    "rejects a retired grant despite a live membership (%o)",
+    async (legacy) => {
+      const props = {
+        [MCP_AUTH_CONTEXT_PROP]: {
+          ...hostedProps()[MCP_AUTH_CONTEXT_PROP],
+          ...legacy,
+        },
+      };
+
+      const response = await handleAuthenticatedOpenSeoMcpRequest(
+        createMcpRequest(),
+        props,
+        {},
+        { ...ctx, props },
+      );
+
+      expect(authRepositoryMocks.getMembership).not.toHaveBeenCalled();
+      expect(response.headers.get("WWW-Authenticate")).toBe(
+        'Bearer error="invalid_token"',
+      );
+      expect(response.status).toBe(401);
+      expect(selfHostedAuthMocks.createOpenSeoMcpServer).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects an OAuth client without the MCP scope", async () => {
     const props = hostedProps(["offline_access"]);

@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { runBatch } from "@/db/runBatch";
+import { runBatch, type BatchExecutor as Tx } from "@/db/runBatch";
 import { normalizeAiSuggestion } from "@/shared/ai-prompt-suggestions";
 import { aiTrackers, aiPrompts, projects } from "@/db/schema";
 import type { aiRuns, aiObservations } from "@/db/schema";
@@ -9,7 +9,6 @@ export type TrackerRow = typeof aiTrackers.$inferSelect;
 export type PromptRow = typeof aiPrompts.$inferSelect;
 export type RunRow = typeof aiRuns.$inferSelect;
 export type ObservationRow = typeof aiObservations.$inferSelect;
-type Tx = Parameters<Parameters<typeof runBatch>[0]>[0];
 export interface ConfigurationRows {
   tracker: TrackerRow;
   prompts: PromptRow[];
@@ -57,6 +56,7 @@ export function writeConfiguration(tx: Tx, rows: ConfigurationRows) {
           chatgpt: tracker.chatgpt,
           gemini: tracker.gemini,
           googleAiOverview: tracker.googleAiOverview,
+          googleAiMode: tracker.googleAiMode,
           claude: tracker.claude,
           perplexity: tracker.perplexity,
           locationCode: tracker.locationCode,
@@ -79,13 +79,8 @@ export function writeConfiguration(tx: Tx, rows: ConfigurationRows) {
   ];
 }
 
-/** Fills a project's missing Prompt Research keywords, in the given order. */
-export function writeResearchKeywords(
-  tx: Tx,
-  projectId: string,
-  names: string[],
-) {
-  // One keyword per line, so a keyword itself never holds a line break.
+/** One keyword per line, so a keyword itself never holds a line break. */
+function researchKeywordsText(names: string[]) {
   const keywords = [
     ...new Map(
       names.map((name) => [
@@ -94,12 +89,32 @@ export function writeResearchKeywords(
       ]),
     ).values(),
   ].filter(Boolean);
+  return keywords.join("\n") || null;
+}
+
+/** Fills a project's missing Prompt Research keywords, in the given order. */
+export function writeResearchKeywords(
+  tx: Tx,
+  projectId: string,
+  names: string[],
+) {
   return [
     tx
       .update(projects)
-      .set({ aiResearchKeywords: keywords.join("\n") || null })
+      .set({ aiResearchKeywords: researchKeywordsText(names) })
       .where(
         and(eq(projects.id, projectId), isNull(projects.aiResearchKeywords)),
       ),
   ];
+}
+
+/** Replaces a project's Prompt Research keywords with the given list. */
+export async function replaceResearchKeywords(
+  projectId: string,
+  names: string[],
+) {
+  await db
+    .update(projects)
+    .set({ aiResearchKeywords: researchKeywordsText(names) })
+    .where(eq(projects.id, projectId));
 }

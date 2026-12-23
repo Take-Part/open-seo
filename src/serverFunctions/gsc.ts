@@ -15,6 +15,7 @@ import { requireOrgPermission } from "@/server/auth/org-gate";
 import { captureServerEvent } from "@/server/lib/posthog";
 import { markOnboardingMilestone } from "@/server/email/onboarding-drip";
 import { getPublicOrigin } from "@/server/mcp/public-origin";
+import { captureMetaSetupStep, MetaSetupEvent } from "@/server/referrals/meta";
 import {
   requireAuthenticatedContext,
   requireProjectContext,
@@ -54,6 +55,8 @@ export const getGscConnection = createServerFn({ method: "POST" })
       currentUserHasGrant,
       googleOAuthConfigured,
       siteUrl: connection?.siteUrl ?? null,
+      platform: connection?.platform ?? null,
+      platformHandle: connection?.platformHandle ?? null,
       connectedByEmail: connection?.connectedAccountEmail ?? null,
       connectedAt: connection?.createdAt ?? null,
     };
@@ -90,6 +93,7 @@ export const listGscSites = createServerFn({ method: "POST" })
           return {
             siteUrl: site.siteUrl,
             permissionLevel: site.permissionLevel,
+            platformProperty: site.platformProperty ?? null,
             selectable: site.permissionLevel !== "siteUnverifiedUser",
             isSelected,
           };
@@ -111,6 +115,11 @@ export const setGscSite = createServerFn({ method: "POST" })
       userId: context.userId,
     });
     await markOnboardingMilestone(context, "gscConnected");
+    await captureMetaSetupStep(
+      MetaSetupEvent.SearchConsoleConnected,
+      context.organizationId,
+      getRequest(),
+    );
     waitUntil(
       captureServerEvent({
         distinctId: context.userId,
@@ -122,6 +131,8 @@ export const setGscSite = createServerFn({ method: "POST" })
     return {
       connected: true as const,
       siteUrl: connection.siteUrl,
+      platform: connection.platform ?? null,
+      platformHandle: connection.platformHandle ?? null,
       connectedByEmail: connection.connectedAccountEmail,
       connectedAt: connection.createdAt,
     };
